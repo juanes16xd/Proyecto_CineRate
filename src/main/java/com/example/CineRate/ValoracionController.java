@@ -34,7 +34,7 @@ public class ValoracionController {
             @ApiResponse(responseCode = "200", description = "Lista de valoraciones obtenida con éxito")
     })
     public List<Valoracion> obtenerTodas() {
-        return repositorio.obtenerTodas();
+        return repositorio.findAll(); // CAMBIO
     }
 
     @GetMapping("/pelicula/{peliculaId}")
@@ -45,7 +45,7 @@ public class ValoracionController {
     })
     public List<Valoracion> obtenerPorPelicula(
             @PathVariable @Parameter(description = "ID de la película") Long peliculaId) {
-        return repositorio.obtenerPorPelicula(peliculaId);
+        return repositorio.findByPeliculaId(peliculaId); // CAMBIO
     }
 
     @PostMapping
@@ -73,7 +73,7 @@ public class ValoracionController {
         }
 
         valoracion.setTipoVotante(tipo);
-        Valoracion guardada = repositorio.guardar(valoracion);
+        Valoracion guardada = repositorio.save(valoracion); // CAMBIO
         return ResponseEntity.status(HttpStatus.CREATED).body(guardada);
     }
 
@@ -86,7 +86,7 @@ public class ValoracionController {
     public Map<String, Object> obtenerResumen(
             @PathVariable @Parameter(description = "ID de la película") Long peliculaId) {
 
-        List<Valoracion> votos = repositorio.obtenerPorPelicula(peliculaId);
+        List<Valoracion> votos = repositorio.findByPeliculaId(peliculaId); // CAMBIO
 
         Map<String, Object> resumen = new LinkedHashMap<>();
         resumen.put("peliculaId", peliculaId);
