@@ -1,7 +1,7 @@
 package com.example.CineRate;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,9 +22,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @Tag(name = "Valoraciones", description = "API para registrar y consultar valoraciones de películas")
 public class ValoracionController {
 
-    private final ValoracionRepository repositorio;
-    public ValoracionController(ValoracionRepository repositorio) {
-        this.repositorio = repositorio;
+    private final ValoracionService valoracionService;
+
+    public ValoracionController(ValoracionService valoracionService) {
+        this.valoracionService = valoracionService;
     }
 
     @GetMapping
@@ -34,7 +35,7 @@ public class ValoracionController {
             @ApiResponse(responseCode = "200", description = "Lista de valoraciones obtenida con éxito")
     })
     public List<Valoracion> obtenerTodas() {
-        return repositorio.findAll(); // CAMBIO
+        return valoracionService.obtenerTodas();
     }
 
     @GetMapping("/pelicula/{peliculaId}")
@@ -45,7 +46,7 @@ public class ValoracionController {
     })
     public List<Valoracion> obtenerPorPelicula(
             @PathVariable @Parameter(description = "ID de la película") Long peliculaId) {
-        return repositorio.findByPeliculaId(peliculaId); // CAMBIO
+        return valoracionService.obtenerPorPelicula(peliculaId);
     }
 
     @PostMapping
@@ -57,24 +58,12 @@ public class ValoracionController {
     })
     public ResponseEntity<?> registrar(
             @RequestBody @Parameter(description = "Datos de la valoración a registrar") Valoracion valoracion) {
-
-        if (valoracion.getPeliculaId() == null
-                || valoracion.getPeliculaId() <= 0
-                || valoracion.getTipoVotante() == null) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", "Datos de valoracion invalidos"));
+        try {
+            Valoracion guardada = valoracionService.registrar(valoracion);
+            return ResponseEntity.status(HttpStatus.CREATED).body(guardada);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
-
-        String tipo = valoracion.getTipoVotante().toUpperCase();
-
-        if (!tipo.equals("AUDIENCIA") && !tipo.equals("CRITICA")) {
-            return ResponseEntity.badRequest().body(Map.of("error",
-                    "El tipo debe ser AUDIENCIA o CRITICA"));
-        }
-
-        valoracion.setTipoVotante(tipo);
-        Valoracion guardada = repositorio.save(valoracion); // CAMBIO
-        return ResponseEntity.status(HttpStatus.CREATED).body(guardada);
     }
 
     @GetMapping("/pelicula/{peliculaId}/resumen")
@@ -85,37 +74,6 @@ public class ValoracionController {
     })
     public Map<String, Object> obtenerResumen(
             @PathVariable @Parameter(description = "ID de la película") Long peliculaId) {
-
-        List<Valoracion> votos = repositorio.findByPeliculaId(peliculaId); // CAMBIO
-
-        Map<String, Object> resumen = new LinkedHashMap<>();
-        resumen.put("peliculaId", peliculaId);
-        resumen.put("audiencia", calcularPorcentaje(votos, "AUDIENCIA"));
-        resumen.put("critica", calcularPorcentaje(votos, "CRITICA"));
-        return resumen;
-    }
-
-    private Map<String, Object> calcularPorcentaje(
-            List<Valoracion> votos, String tipo) {
-
-        long total = votos.stream()
-                .filter(v -> v.getTipoVotante().equals(tipo))
-                .count();
-
-        long positivos = votos.stream()
-                .filter(v -> v.getTipoVotante().equals(tipo))
-                .filter(Valoracion::isPositiva)
-                .count();
-
-        double porcentaje = total == 0
-                ? 0.0
-                : positivos * 100.0 / total;
-
-        Map<String, Object> resultado = new LinkedHashMap<>();
-        resultado.put("votosTotales", total);
-        resultado.put("votosPositivos", positivos);
-        resultado.put("porcentajeAprobacion",
-                Math.round(porcentaje * 100.0) / 100.0);
-        return resultado;
+        return valoracionService.obtenerResumen(peliculaId);
     }
 }
